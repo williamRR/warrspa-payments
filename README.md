@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Flow Wrapper - Multi-Tenant Payment Gateway
 
 Wrapper resiliente multi-tenant para integrar múltiples servicios SaaS con Flow (pasarela de pagos chilena). Soporta pagos únicos y suscripciones.
@@ -224,3 +225,7 @@ Logs estructurados en JSON con Winston:
 ## Licencia
 
 MIT
+=======
+# warrspa-payments
+Módulo de pagos WARRSPA con integración Flow.cl
+>>>>>>> 6c32a62298719408d548e44b8a1485316b0492fc
