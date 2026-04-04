@@ -4,11 +4,7 @@
  */
 import request from 'supertest';
 import express from 'express';
-import { FlowService } from '../services/flow.service';
 import { serviceRegistry } from '../registry/service.registry';
-
-// Mock FlowService
-jest.mock('../services/flow.service');
 
 // Mock serviceRegistry
 jest.mock('../registry/service.registry', () => ({
@@ -29,8 +25,16 @@ jest.mock('../utils/logger', () => ({
   },
 }));
 
+// Mock axios para notifySaaS
+jest.mock('axios');
+
+// Import functions to inject mocks
+import { __injectFlowService, __resetFlowService } from '../controllers/flow.controller';
+
 import router from './index';
 import { PaymentStatus } from '../types';
+import { FlowService } from '../services/flow.service';
+import { errorHandler } from '../middleware/error.middleware';
 
 describe('Routes Integration Tests', () => {
   let app: express.Application;
@@ -39,10 +43,14 @@ describe('Routes Integration Tests', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
+    // Reset FlowService singleton
+    __resetFlowService();
+
     // Setup Express app with router
     app = express();
     app.use(express.json());
     app.use('/api/v1', router);
+    app.use(errorHandler); // Add error handler for proper error responses
 
     // Setup FlowService mock
     mockFlowService = {
@@ -57,7 +65,8 @@ describe('Routes Integration Tests', () => {
       getHealthStatus: jest.fn(),
     } as any;
 
-    (FlowService as jest.MockedClass<typeof FlowService>).mockImplementation(() => mockFlowService);
+    // Inject mock service
+    __injectFlowService(mockFlowService);
 
     // Setup serviceRegistry mocks
     (serviceRegistry.getFlowConfig as jest.Mock).mockReturnValue({
@@ -278,7 +287,14 @@ describe('Routes Integration Tests', () => {
           .expect(400);
 
         // Zod validation error
-        expect(response.body).toHaveProperty('issues');
+        expect(response.body).toHaveProperty('details');
+        expect(response.body).toEqual({
+          error: 'Validation error',
+          details: expect.arrayContaining([
+            expect.objectContaining({ path: 'amount' }),
+            expect.objectContaining({ path: 'email' }),
+          ]),
+        });
       });
     });
 

@@ -64,13 +64,34 @@ async function notifySaaS(
 
 // Singleton del servicio Flow (una sola cuenta)
 let flowServiceInstance: FlowService | null = null;
+let injectedFlowService: FlowService | null = null;
 
 function getFlowService(): FlowService {
+  if (injectedFlowService) {
+    return injectedFlowService;
+  }
   if (!flowServiceInstance) {
     const config = serviceRegistry.getFlowConfig();
     flowServiceInstance = new FlowService(config);
   }
   return flowServiceInstance;
+}
+
+/**
+ * Inject a mock FlowService for testing purposes.
+ * Only exported for testing - should not be used in production code.
+ */
+export function __injectFlowService(mockService: FlowService): void {
+  injectedFlowService = mockService;
+}
+
+/**
+ * Reset the injected FlowService for testing purposes.
+ * Only exported for testing - should not be used in production code.
+ */
+export function __resetFlowService(): void {
+  injectedFlowService = null;
+  flowServiceInstance = null;
 }
 
 // Validación de headers para identificar el servicio
