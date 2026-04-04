@@ -1,9 +1,9 @@
-import { Request, Response, NextFunction } from "express";
-import axios from "axios";
-import { z } from "zod";
-import { FlowService } from "../services/flow.service";
-import { serviceRegistry } from "../registry/service.registry";
-import { logger } from "../utils/logger";
+import { Request, Response, NextFunction } from 'express';
+import axios from 'axios';
+import { z } from 'zod';
+import { FlowService } from '../services/flow.service';
+import { serviceRegistry } from '../registry/service.registry';
+import { logger } from '../utils/logger';
 import {
   CreatePaymentParams,
   RegisterCustomerParams,
@@ -11,7 +11,7 @@ import {
   FlowSubscriptionResponse,
   FlowOptionalMetadata,
   FlowPaymentStatusResponse,
-} from "../types";
+} from '../types';
 
 /**
  * Notifica al SaaS correspondiente sobre un pago confirmado.
@@ -19,7 +19,7 @@ import {
  */
 async function notifySaaS(
   webhookUrl: string,
-  paymentStatus: FlowPaymentStatusResponse,
+  paymentStatus: FlowPaymentStatusResponse
 ): Promise<void> {
   const MAX_RETRIES = 3;
   const BACKOFF_MS = 1000;
@@ -27,11 +27,11 @@ async function notifySaaS(
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
       await axios.post(webhookUrl, paymentStatus, {
-        headers: { "Content-Type": "application/json" },
+        headers: { 'Content-Type': 'application/json' },
         timeout: 10000,
       });
       logger.info({
-        type: "saas_notified",
+        type: 'saas_notified',
         webhookUrl,
         commerceOrder: paymentStatus.commerceOrder,
         status: paymentStatus.status,
@@ -42,20 +42,20 @@ async function notifySaaS(
       if (attempt < MAX_RETRIES) {
         const backoff = BACKOFF_MS * Math.pow(2, attempt);
         logger.warn({
-          type: "saas_notify_retry",
+          type: 'saas_notify_retry',
           webhookUrl,
           attempt: attempt + 1,
           backoff,
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: error instanceof Error ? error.message : 'Unknown error',
         });
         await new Promise((resolve) => setTimeout(resolve, backoff));
       } else {
         logger.error({
-          type: "saas_notify_failed",
+          type: 'saas_notify_failed',
           webhookUrl,
           commerceOrder: paymentStatus.commerceOrder,
           attempts: MAX_RETRIES + 1,
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
     }
@@ -75,14 +75,14 @@ function getFlowService(): FlowService {
 
 // Validación de headers para identificar el servicio
 const ServiceHeaderSchema = z.object({
-  "x-service-id": z.string(),
+  'x-service-id': z.string(),
 });
 
 // Validación de body para crear pago
 const CreatePaymentBodySchema = z.object({
   commerceOrder: z.string().optional(),
   subject: z.string(),
-  currency: z.string().default("CLP"),
+  currency: z.string().default('CLP'),
   amount: z.number().positive(),
   email: z.string().email(),
   paymentMethod: z.number().optional(),
@@ -104,13 +104,12 @@ const CreateCustomerBodySchema = z.object({
 
 // Validación de body para registrar tarjeta
 const RegisterCustomerBodySchema = z.object({
-  email: z.union([z.string().email(), z.literal("")]).optional(),
+  email: z.union([z.string().email(), z.literal('')]).optional(),
   customerId: z.string().optional(),
   name: z.string().optional(),
   externalId: z.string().optional(),
   urlReturn: z.string().url().optional(),
 });
-
 
 // Validación de body para crear suscripción
 const CreateSubscriptionBodySchema = z.object({
@@ -125,23 +124,19 @@ const CreateSubscriptionBodySchema = z.object({
  * Ahora X-Service-Id identifica qué SaaS hace la petición (para enrutar webhooks),
  * pero todas usan las mismas credenciales de Flow.
  */
-export function serviceMiddleware(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function serviceMiddleware(req: Request, res: Response, next: NextFunction): void {
   try {
     const headers = ServiceHeaderSchema.parse({
-      "x-service-id": req.headers["x-service-id"],
+      'x-service-id': req.headers['x-service-id'],
     });
 
-    const serviceId = headers["x-service-id"];
+    const serviceId = headers['x-service-id'];
     const saaSConfig = serviceRegistry.getSaaS(serviceId);
 
     if (!saaSConfig) {
       res.status(401).json({
-        error: "Invalid service ID",
-        message: "SaaS service not registered",
+        error: 'Invalid service ID',
+        message: 'SaaS service not registered',
       });
       return;
     }
@@ -155,8 +150,8 @@ export function serviceMiddleware(
   } catch (error) {
     if (error instanceof z.ZodError) {
       res.status(400).json({
-        error: "Missing header",
-        message: "x-service-id header is required",
+        error: 'Missing header',
+        message: 'x-service-id header is required',
       });
       return;
     }
@@ -172,7 +167,7 @@ export function serviceMiddleware(
 export async function createPaymentHandler(
   req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ): Promise<void> {
   const startTime = Date.now();
 
@@ -183,8 +178,7 @@ export async function createPaymentHandler(
     const serviceId = (req as any).serviceId as string;
 
     // Generar order ID si no viene
-    const commerceOrder =
-      body.commerceOrder || `${serviceId.toUpperCase()}-${Date.now()}`;
+    const commerceOrder = body.commerceOrder || `${serviceId.toUpperCase()}-${Date.now()}`;
 
     // Guardamos el serviceId en el campo optional de Flow para poder identificarlo luego
     const metadata: FlowOptionalMetadata = {
@@ -205,14 +199,11 @@ export async function createPaymentHandler(
     };
 
     const flowResponse = await flowService.createPayment(params);
-    const redirectUrl = flowService.buildPaymentUrl(
-      flowResponse.url,
-      flowResponse.token,
-    );
+    const redirectUrl = flowService.buildPaymentUrl(flowResponse.url, flowResponse.token);
 
     const duration = Date.now() - startTime;
     logger.info({
-      type: "payment_created",
+      type: 'payment_created',
       serviceId,
       commerceOrder,
       duration,
@@ -241,7 +232,7 @@ export async function createPaymentHandler(
 export async function webhookConfirmHandler(
   req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ): Promise<void> {
   const startTime = Date.now();
 
@@ -257,14 +248,12 @@ export async function webhookConfirmHandler(
     let serviceId: string | null = null;
     if (paymentStatus.optional) {
       try {
-        const metadata = JSON.parse(
-          paymentStatus.optional,
-        ) as FlowOptionalMetadata;
+        const metadata = JSON.parse(paymentStatus.optional) as FlowOptionalMetadata;
         serviceId = metadata.serviceId;
       } catch {
         // Si no hay metadata o es inválida, no podemos enrutar
         logger.warn({
-          type: "webhook_no_metadata",
+          type: 'webhook_no_metadata',
           token,
           commerceOrder: paymentStatus.commerceOrder,
         });
@@ -274,7 +263,7 @@ export async function webhookConfirmHandler(
     const duration = Date.now() - startTime;
 
     logger.info({
-      type: "webhook_received",
+      type: 'webhook_received',
       serviceId,
       token,
       commerceOrder: paymentStatus.commerceOrder,
@@ -287,7 +276,7 @@ export async function webhookConfirmHandler(
       const saaSConfig = serviceRegistry.getSaaS(serviceId);
       if (saaSConfig) {
         logger.debug({
-          type: "webhook_notifying_saas",
+          type: 'webhook_notifying_saas',
           serviceId,
           webhookUrl: saaSConfig.webhookUrl,
           commerceOrder: paymentStatus.commerceOrder,
@@ -297,14 +286,14 @@ export async function webhookConfirmHandler(
     }
 
     // Responder a Flow (debe ser < 30s)
-    res.status(200).send("OK");
+    res.status(200).send('OK');
   } catch (error) {
     // Siempre responder OK a Flow para evitar reintentos
     logger.error({
-      type: "webhook_error",
-      error: error instanceof Error ? error.message : "Unknown error",
+      type: 'webhook_error',
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
-    res.status(200).send("OK");
+    res.status(200).send('OK');
   }
 }
 
@@ -315,12 +304,12 @@ export async function webhookConfirmHandler(
 export async function getPaymentStatusHandler(
   req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ): Promise<void> {
   try {
     const token = req.query.token as string;
     if (!token) {
-      res.status(400).json({ error: "Token is required" });
+      res.status(400).json({ error: 'Token is required' });
       return;
     }
 
@@ -343,7 +332,7 @@ export async function getPaymentStatusHandler(
 export async function createCustomerHandler(
   req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ): Promise<void> {
   try {
     const body = CreateCustomerBodySchema.parse(req.body);
@@ -375,7 +364,7 @@ export async function createCustomerHandler(
 export async function registerCustomerHandler(
   req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ): Promise<void> {
   try {
     const body = RegisterCustomerBodySchema.parse(req.body);
@@ -383,7 +372,7 @@ export async function registerCustomerHandler(
     const saaSConfig = (req as any).saaSConfig;
 
     const params: RegisterCustomerParams = {
-      email: body.email || "",
+      email: body.email || '',
       customerId: body.customerId,
       name: body.name,
       externalId: body.externalId,
@@ -412,7 +401,7 @@ export async function registerCustomerHandler(
 export async function createSubscriptionHandler(
   req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ): Promise<void> {
   try {
     const body = CreateSubscriptionBodySchema.parse(req.body);
@@ -443,12 +432,12 @@ export async function createSubscriptionHandler(
 export async function getCustomerStatusHandler(
   req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ): Promise<void> {
   try {
     const token = req.query.token as string;
     if (!token) {
-      res.status(400).json({ error: "Token is required" });
+      res.status(400).json({ error: 'Token is required' });
       return;
     }
 
@@ -468,12 +457,9 @@ export async function getCustomerStatusHandler(
  * GET /health
  * Health check del sistema.
  */
-export async function healthHandler(
-  req: Request,
-  res: Response,
-): Promise<void> {
+export async function healthHandler(req: Request, res: Response): Promise<void> {
   res.json({
-    status: "healthy",
+    status: 'healthy',
     timestamp: new Date().toISOString(),
     saasServices: serviceRegistry.getAllSaaS().length,
     flowConfigured: !!serviceRegistry.getFlowConfig(),
@@ -484,15 +470,12 @@ export async function healthHandler(
  * GET /health/:serviceId
  * Health check de un servicio específico.
  */
-export async function serviceHealthHandler(
-  req: Request,
-  res: Response,
-): Promise<void> {
+export async function serviceHealthHandler(req: Request, res: Response): Promise<void> {
   const serviceId = req.params.serviceId;
   const saaSConfig = serviceRegistry.getSaaS(serviceId);
 
   if (!saaSConfig) {
-    res.status(404).json({ error: "Service not found" });
+    res.status(404).json({ error: 'Service not found' });
     return;
   }
 
@@ -502,7 +485,7 @@ export async function serviceHealthHandler(
   res.json({
     serviceId,
     name: saaSConfig.name,
-    status: circuitStatus.isOpen ? "degraded" : "healthy",
+    status: circuitStatus.isOpen ? 'degraded' : 'healthy',
     circuit: circuitStatus,
   });
 }

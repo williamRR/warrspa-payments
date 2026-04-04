@@ -7,10 +7,12 @@ export const FlowConfigSchema = z.object({
   apiUrl: z.enum(['https://sandbox.flow.cl/api', 'https://www.flow.cl/api']),
   baseUrl: z.string().url(), // URL pública de tu wrapper para webhooks
   webhookSecret: z.string().optional(),
-  retryConfig: z.object({
-    maxRetries: z.number().default(3),
-    backoffMs: z.number().default(1000),
-  }).optional(),
+  retryConfig: z
+    .object({
+      maxRetries: z.number().default(3),
+      backoffMs: z.number().default(1000),
+    })
+    .optional(),
 });
 
 export type FlowConfig = z.infer<typeof FlowConfigSchema>;
@@ -20,7 +22,7 @@ export const SaaSConfigSchema = z.object({
   serviceId: z.string(),
   name: z.string(),
   webhookUrl: z.string().url(), // URL a la que notificar cuando hay pago confirmado
-  baseUrl: z.string().url(),    // URL del SaaS para redirección urlReturn
+  baseUrl: z.string().url(), // URL del SaaS para redirección urlReturn
 });
 
 export type SaaSConfig = z.infer<typeof SaaSConfigSchema>;
@@ -114,7 +116,6 @@ export interface FlowWebhookPayload {
 // Configuración global del wrapper
 export interface WrapperConfig {
   port: number;
-  redisUrl?: string;
   logLevel: string;
   webhookPath: string;
   enableCors: boolean;

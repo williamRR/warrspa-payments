@@ -1,6 +1,6 @@
-import { ResilientHttpClient } from "../utils/http-client";
-import { signParams } from "../utils/signature";
-import { logger } from "../utils/logger";
+import { ResilientHttpClient } from '../utils/http-client';
+import { signParams } from '../utils/signature';
+import { logger } from '../utils/logger';
 import {
   FlowConfig,
   CreatePaymentParams,
@@ -12,7 +12,7 @@ import {
   PaymentStatus,
   CreateSubscriptionParams,
   FlowSubscriptionResponse,
-} from "../types";
+} from '../types';
 
 /**
  * Servicio principal para interactuar con la API de Flow.
@@ -26,20 +26,18 @@ export class FlowService {
     this.config = config;
     this.httpClient = new ResilientHttpClient(
       30000,
-      config.retryConfig || { maxRetries: 3, backoffMs: 1000 },
+      config.retryConfig || { maxRetries: 3, backoffMs: 1000 }
     );
   }
 
-  private buildSignedBody(
-    params: Record<string, string | number>,
-  ): URLSearchParams {
+  private buildSignedBody(params: Record<string, string | number>): URLSearchParams {
     const signature = signParams(params, this.config.secretKey);
 
     const body = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
       body.append(key, String(value));
     });
-    body.append("s", signature);
+    body.append('s', signature);
 
     return body;
   }
@@ -47,9 +45,7 @@ export class FlowService {
   /**
    * Crea un pago en Flow.
    */
-  async createPayment(
-    params: CreatePaymentParams,
-  ): Promise<FlowPaymentCreateResponse> {
+  async createPayment(params: CreatePaymentParams): Promise<FlowPaymentCreateResponse> {
     const startTime = Date.now();
 
     const payload = {
@@ -67,15 +63,12 @@ export class FlowService {
 
     try {
       const body = this.buildSignedBody(payload);
-      const response = await this.httpClient.post(
-        `${this.config.apiUrl}/payment/create`,
-        body,
-      );
+      const response = await this.httpClient.post(`${this.config.apiUrl}/payment/create`, body);
 
       const data = response.data as FlowPaymentCreateResponse;
 
       logger.info({
-        type: "flow_payment_created",
+        type: 'flow_payment_created',
         commerceOrder: params.commerceOrder,
         flowOrder: data.flowOrder,
         duration: Date.now() - startTime,
@@ -84,9 +77,9 @@ export class FlowService {
       return data;
     } catch (error) {
       logger.error({
-        type: "flow_payment_create_failed",
+        type: 'flow_payment_create_failed',
         commerceOrder: params.commerceOrder,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
       throw error;
     }
@@ -111,15 +104,12 @@ export class FlowService {
 
     try {
       const body = this.buildSignedBody(payload);
-      const response = await this.httpClient.post(
-        `${this.config.apiUrl}/customer/create`,
-        body,
-      );
+      const response = await this.httpClient.post(`${this.config.apiUrl}/customer/create`, body);
 
       const data = response.data as { customerId: string };
 
       logger.info({
-        type: "flow_customer_created",
+        type: 'flow_customer_created',
         email: params.email,
         customerId: data.customerId,
         duration: Date.now() - startTime,
@@ -128,9 +118,9 @@ export class FlowService {
       return data;
     } catch (error) {
       logger.error({
-        type: "flow_customer_create_failed",
+        type: 'flow_customer_create_failed',
         email: params.email,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
       throw error;
     }
@@ -149,15 +139,12 @@ export class FlowService {
 
     try {
       const body = this.buildSignedBody(payload);
-      const response = await this.httpClient.post(
-        `${this.config.apiUrl}/payment/getStatus`,
-        body,
-      );
+      const response = await this.httpClient.post(`${this.config.apiUrl}/payment/getStatus`, body);
 
       const data = response.data as FlowPaymentStatusResponse;
 
       logger.debug({
-        type: "flow_payment_status",
+        type: 'flow_payment_status',
         token,
         status: data.status,
         duration: Date.now() - startTime,
@@ -166,9 +153,9 @@ export class FlowService {
       return data;
     } catch (error) {
       logger.error({
-        type: "flow_payment_status_failed",
+        type: 'flow_payment_status_failed',
         token,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
       throw error;
     }
@@ -177,9 +164,7 @@ export class FlowService {
   /**
    * Registra un cliente para suscripciones/cargos recurrentes.
    */
-  async registerCustomer(
-    params: RegisterCustomerParams,
-  ): Promise<FlowCustomerRegisterResponse> {
+  async registerCustomer(params: RegisterCustomerParams): Promise<FlowCustomerRegisterResponse> {
     const startTime = Date.now();
 
     const payload: Record<string, string> = {
@@ -195,15 +180,12 @@ export class FlowService {
 
     try {
       const body = this.buildSignedBody(payload);
-      const response = await this.httpClient.post(
-        `${this.config.apiUrl}/customer/register`,
-        body,
-      );
+      const response = await this.httpClient.post(`${this.config.apiUrl}/customer/register`, body);
 
       const data = response.data as FlowCustomerRegisterResponse;
 
       logger.info({
-        type: "flow_customer_registered",
+        type: 'flow_customer_registered',
         email: params.email,
         duration: Date.now() - startTime,
       });
@@ -211,9 +193,9 @@ export class FlowService {
       return data;
     } catch (error) {
       logger.error({
-        type: "flow_customer_register_failed",
+        type: 'flow_customer_register_failed',
         email: params.email,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
       throw error;
     }
@@ -222,9 +204,7 @@ export class FlowService {
   /**
    * Verifica el estado de registro de un cliente.
    */
-  async getCustomerRegisterStatus(
-    token: string,
-  ): Promise<FlowCustomerStatusResponse> {
+  async getCustomerRegisterStatus(token: string): Promise<FlowCustomerStatusResponse> {
     const startTime = Date.now();
 
     const payload = {
@@ -236,13 +216,13 @@ export class FlowService {
       const body = this.buildSignedBody(payload);
       const response = await this.httpClient.post(
         `${this.config.apiUrl}/customer/getRegisterStatus`,
-        body,
+        body
       );
 
       const data = response.data as FlowCustomerStatusResponse;
 
       logger.debug({
-        type: "flow_customer_status",
+        type: 'flow_customer_status',
         token,
         status: data.status,
         duration: Date.now() - startTime,
@@ -251,9 +231,9 @@ export class FlowService {
       return data;
     } catch (error) {
       logger.error({
-        type: "flow_customer_status_failed",
+        type: 'flow_customer_status_failed',
         token,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
       throw error;
     }
@@ -262,9 +242,7 @@ export class FlowService {
   /**
    * Crea una suscripción en Flow.
    */
-  async createSubscription(
-    params: CreateSubscriptionParams,
-  ): Promise<FlowSubscriptionResponse> {
+  async createSubscription(params: CreateSubscriptionParams): Promise<FlowSubscriptionResponse> {
     const startTime = Date.now();
 
     const payload: Record<string, string | number> = {
@@ -281,13 +259,13 @@ export class FlowService {
       const body = this.buildSignedBody(payload);
       const response = await this.httpClient.post(
         `${this.config.apiUrl}/subscription/create`,
-        body,
+        body
       );
 
       const data = response.data as FlowSubscriptionResponse;
 
       logger.info({
-        type: "flow_subscription_created",
+        type: 'flow_subscription_created',
         customerId: params.customerId,
         planId: params.planId,
         subscriptionId: data.subscriptionId,
@@ -298,7 +276,7 @@ export class FlowService {
     } catch (error: any) {
       if (error.response && error.response.data) {
         logger.error({
-          type: "flow_subscription_create_api_error",
+          type: 'flow_subscription_create_api_error',
           customerId: params.customerId,
           planId: params.planId,
           status: error.response.status,
@@ -306,10 +284,10 @@ export class FlowService {
         });
       }
       logger.error({
-        type: "flow_subscription_create_failed",
+        type: 'flow_subscription_create_failed',
         customerId: params.customerId,
         planId: params.planId,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
       throw error;
     }

@@ -1,14 +1,14 @@
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-import rateLimit from "express-rate-limit";
-import dotenv from "dotenv";
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import dotenv from 'dotenv';
 
-import { logger } from "./utils/logger";
-import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
-import routes from "./routes";
-import { serviceRegistry } from "./registry/service.registry";
-import { FlowConfig, SaaSConfig } from "./types";
+import { logger } from './utils/logger';
+import { errorHandler, notFoundHandler } from './middleware/error.middleware';
+import routes from './routes';
+import { serviceRegistry } from './registry/service.registry';
+import { FlowConfig, SaaSConfig } from './types';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -19,23 +19,22 @@ if (process.env.FLOW_API_KEY && process.env.FLOW_SECRET_KEY) {
     const flowConfig: FlowConfig = {
       apiKey: process.env.FLOW_API_KEY,
       secretKey: process.env.FLOW_SECRET_KEY,
-      apiUrl:
-        (process.env.FLOW_API_URL as any) || "https://sandbox.flow.cl/api",
-      baseUrl: process.env.APP_BASE_URL || "http://localhost:3000",
+      apiUrl: (process.env.FLOW_API_URL as any) || 'https://sandbox.flow.cl/api',
+      baseUrl: process.env.APP_BASE_URL || 'http://localhost:3000',
       retryConfig: {
-        maxRetries: parseInt(process.env.FLOW_MAX_RETRIES || "3"),
-        backoffMs: parseInt(process.env.FLOW_BACKOFF_MS || "1000"),
+        maxRetries: parseInt(process.env.FLOW_MAX_RETRIES || '3'),
+        backoffMs: parseInt(process.env.FLOW_BACKOFF_MS || '1000'),
       },
     };
     serviceRegistry.setFlowConfig(flowConfig);
-    logger.info({ type: "flow_config_loaded", apiUrl: flowConfig.apiUrl });
+    logger.info({ type: 'flow_config_loaded', apiUrl: flowConfig.apiUrl });
   } catch (error) {
-    logger.error({ type: "flow_config_error", error: String(error) });
+    logger.error({ type: 'flow_config_error', error: String(error) });
   }
 } else {
   logger.error({
-    type: "flow_config_missing",
-    message: "FLOW_API_KEY and FLOW_SECRET_KEY required",
+    type: 'flow_config_missing',
+    message: 'FLOW_API_KEY and FLOW_SECRET_KEY required',
   });
 }
 
@@ -44,20 +43,20 @@ if (process.env.SAAS_SERVICES) {
   try {
     const saasServices = JSON.parse(process.env.SAAS_SERVICES) as SaaSConfig[];
     saasServices.forEach((s) => serviceRegistry.registerSaaS(s));
-    logger.info({ type: "saas_services_loaded", count: saasServices.length });
+    logger.info({ type: 'saas_services_loaded', count: saasServices.length });
   } catch (error) {
-    logger.error({ type: "saas_services_load_error", error: String(error) });
+    logger.error({ type: 'saas_services_load_error', error: String(error) });
   }
 }
 
 // Configuración por defecto para desarrollo (opcional)
-if (process.env.NODE_ENV === "development" && !process.env.SAAS_SERVICES) {
+if (process.env.NODE_ENV === 'development' && !process.env.SAAS_SERVICES) {
   // Ejemplo de servicio de desarrollo
   serviceRegistry.registerSaaS({
-    serviceId: "demo-saas",
-    name: "Demo SaaS",
-    webhookUrl: "http://localhost:3001/webhooks/payment",
-    baseUrl: "http://localhost:3001",
+    serviceId: 'demo-saas',
+    name: 'Demo SaaS',
+    webhookUrl: 'http://localhost:3001/webhooks/payment',
+    baseUrl: 'http://localhost:3001',
   });
 }
 
@@ -68,10 +67,10 @@ const PORT = process.env.PORT || 3000;
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || "*",
-    methods: ["GET", "POST"],
-    allowedHeaders: ["Content-Type", "X-Service-Id"],
-  }),
+    origin: process.env.CORS_ORIGIN || '*',
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'X-Service-Id'],
+  })
 );
 
 // Rate limiting
@@ -81,8 +80,8 @@ const limiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
-    logger.warn({ type: "rate_limit_hit", ip: req.ip });
-    res.status(429).json({ error: "Too many requests" });
+    logger.warn({ type: 'rate_limit_hit', ip: req.ip });
+    res.status(429).json({ error: 'Too many requests' });
   },
 });
 app.use(limiter);
@@ -98,14 +97,14 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Aplicar rate limit específico a webhooks
-app.use("/api/v1/webhooks", webhookLimiter);
+app.use('/api/v1/webhooks', webhookLimiter);
 
 // Rutas
-app.use("/api/v1", routes);
+app.use('/api/v1', routes);
 
 // Debug: Listar rutas registradas
-if (process.env.NODE_ENV === "development") {
-  app.get("/debug/routes", (req, res) => {
+if (process.env.NODE_ENV === 'development') {
+  app.get('/debug/routes', (req, res) => {
     const paths: string[] = [];
     app._router.stack.forEach((middleware: any) => {
       if (middleware.route) {
@@ -123,16 +122,16 @@ if (process.env.NODE_ENV === "development") {
 }
 
 // Health check raíz
-app.get("/", (req, res) => {
+app.get('/', (req, res) => {
   let flowConfigured = false;
   try {
     serviceRegistry.getFlowConfig();
     flowConfigured = true;
   } catch {}
   res.json({
-    name: "Flow Wrapper",
-    version: "1.0.0",
-    status: "running",
+    name: 'Flow Wrapper',
+    version: '1.0.0',
+    status: 'running',
     saasServices: serviceRegistry.getAllSaaS().length,
     flowConfigured,
   });
@@ -143,21 +142,21 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 // Solo levantar servidor HTTP fuera de entorno serverless
-if (process.env.VERCEL !== "1") {
-  process.on("SIGTERM", () => {
-    logger.info({ type: "shutdown", signal: "SIGTERM" });
+if (process.env.VERCEL !== '1') {
+  process.on('SIGTERM', () => {
+    logger.info({ type: 'shutdown', signal: 'SIGTERM' });
     process.exit(0);
   });
-  process.on("SIGINT", () => {
-    logger.info({ type: "shutdown", signal: "SIGINT" });
+  process.on('SIGINT', () => {
+    logger.info({ type: 'shutdown', signal: 'SIGINT' });
     process.exit(0);
   });
 
   app.listen(PORT, () => {
     logger.info({
-      type: "server_start",
+      type: 'server_start',
       port: PORT,
-      env: process.env.NODE_ENV || "development",
+      env: process.env.NODE_ENV || 'development',
       saasServices: serviceRegistry.getAllSaaS().map((s) => s.serviceId),
     });
     console.log(`Flow Wrapper running on port ${PORT}`);

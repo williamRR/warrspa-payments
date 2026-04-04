@@ -1,0 +1,18 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  ci:
+    uses: WARRSPA-INDUSTRIES/.github/.github/workflows/ci.yml@main
+    with:
+      node-version: '20'
+      run-e2e: false
+      sonar-project-key: 'flow-wrapper'
+      deploy-target: 'none'
+    secrets:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

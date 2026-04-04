@@ -27,7 +27,7 @@ export class ResilientHttpClient {
 
   constructor(timeout = 30000, retryConfig?: Partial<RetryConfig>) {
     this.retryConfig = { ...DEFAULT_RETRY_CONFIG, ...retryConfig };
-    
+
     this.client = axios.create({
       timeout,
       headers: {
@@ -87,22 +87,22 @@ export class ResilientHttpClient {
   }
 
   private async sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   private shouldRetry(error: AxiosError, attempt: number): boolean {
     if (attempt >= this.retryConfig.maxRetries) return false;
-    
+
     const status = error.response?.status;
     if (status && this.retryConfig.retryableStatuses.includes(status)) {
       return true;
     }
-    
+
     // Retry on network errors
     if (!error.response && error.code) {
       return ['ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'ENOTFOUND'].includes(error.code);
     }
-    
+
     return false;
   }
 
@@ -120,7 +120,7 @@ export class ResilientHttpClient {
         const duration = Date.now() - startTime;
 
         this.recordSuccess();
-        
+
         logger.debug({
           type: 'http_success',
           url,
@@ -131,7 +131,7 @@ export class ResilientHttpClient {
         return response;
       } catch (error) {
         lastError = error as AxiosError;
-        
+
         if (!this.shouldRetry(lastError, attempt)) {
           break;
         }
@@ -150,7 +150,7 @@ export class ResilientHttpClient {
     }
 
     this.recordFailure();
-    
+
     logger.error({
       type: 'http_failure',
       url,
@@ -162,13 +162,15 @@ export class ResilientHttpClient {
     throw lastError || new Error(`Failed to POST to ${url}`);
   }
 
-  getCircuitStatus(): { failures: number; isOpen: boolean; resetTime: string | null } {
+  getCircuitStatus(): {
+    failures: number;
+    isOpen: boolean;
+    resetTime: string | null;
+  } {
     return {
       failures: this.circuitFailures,
       isOpen: this.isCircuitOpen(),
-      resetTime: this.circuitResetTime 
-        ? new Date(this.circuitResetTime).toISOString() 
-        : null,
+      resetTime: this.circuitResetTime ? new Date(this.circuitResetTime).toISOString() : null,
     };
   }
 }
