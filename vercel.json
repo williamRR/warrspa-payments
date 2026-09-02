@@ -11,5 +11,10 @@
       "src": "/(.*)",
       "dest": "src/index.ts"
     }
-  ]
+  ],
+  "build": {
+    "env": {
+      "VERCEL_SKIP_BUILD": "1"
+    }
+  }
 }
